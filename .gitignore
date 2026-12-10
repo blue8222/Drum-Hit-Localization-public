@@ -1,0 +1,28 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+
+# STM32CubeIDE / Eclipse
+.metadata/
+**/Debug/
+**/Release/
+
+# Editor / auto backups
+*.bak
+*.orig
+*~
+*-bak
+*-backups/
+
+# KiCad local state
+*.kicad_prl
+fp-info-cache
+
+# Local-only / excluded
+demo_games/
+AGENT_FIRMWARE.md

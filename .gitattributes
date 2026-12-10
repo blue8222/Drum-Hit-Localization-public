@@ -1,0 +1,5 @@
+﻿* text=auto
+
+*.kicad_sym  text eol=lf
+*.kicad_mod  text eol=lf
+
