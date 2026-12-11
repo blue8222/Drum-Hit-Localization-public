@@ -54,9 +54,9 @@ I completed most of the power-supply schematic. The USB-C input uses 5.1 kΩ pul
 
 After looking through the E-Shop, and TA order form, I landed on two regulators, one was the AP2112K-3.3 in SOT-223-5 or the LD1117S33 in SOT-223-3L. My concern is that we don't have an actual power requirement, so based off simple calculations is we're below a 200 mA estimate, we should be fine in either package, but since the we might be seeing 300 mA+ if our current budget is way underestimated, I feel more comfortable with the power dissipation capability of the LD1117S33, so that is what has currently been selected. It's a great option with low area requirements but better thermal dissipation than the AP2112K-3.3. At the preliminary worst-case load of 300 mA, its dissipation would be
 
-$$
-P_D=(5.0-3.3)(0.300)=0.51\text{ W}\tag{1}
-$$
+```math
+P_D=(5.0-3.3)(0.300)=0.51\text{ W}
+```
 
 This appears workable with appropriate copper area, but it needs to be checked thermally after assembly, especially because we're limited to 100 mm x 100 mm on one board. If the measured temperature or current is too high, a buck converter can be added before the LDO in a later revision. The buck converter may even get added for this round of the PCB order, depending on how much area we have left over. There are other components I'd rather see us incorporate first into the design.
 
