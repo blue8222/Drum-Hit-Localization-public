@@ -3,9 +3,6 @@
 **Kadin Shaheen — ECE 445, Fall 2026**  
 **Team 42:** Tim Dager, Kadin Shaheen, and Oscar Li
 
-*Entries after September 27 were retrospectively reconstructed from dated engineering discussions, Git history, project documentation, and recollection. Dates reflect when the engineering work occurred rather than necessarily when changes were committed.*
-
-
 ## Engineering Entries
 
 ### September 18, 2026 — Project Proposal
@@ -14,7 +11,7 @@
 
 Most of today's work went into finishing the project proposal. We settled on the basic system architecture: at least three piezoelectric sensors attached to a mesh drum feed an analog preprocessing circuit, the signals are sampled by an STM32G4, and the calculated strike location is sent to a computer over USB MIDI. We may include additional sensors if there is enough PCB space and testing shows that the additional information is useful.
 
-I revised the block diagram and helped rewrite the subsystem descriptions and requirements. The main requirements in the proposal were at least ten distinguishable radial zones, recognition by a computer as a USB MIDI device, and no more than 15 ms of device latency. The device will use 5 V from USB-C without USB Power Delivery and generate a 3.3 V rail for the MCU and analog circuitry. I used 200 mA as a conservative preliminary power requirement, although this will need to be updated as decisions are made. Power components will be selected with sufficent maximum current overhead.
+I revised the block diagram and helped rewrite the subsystem descriptions and requirements. The main requirements in the proposal were at least ten distinguishable radial zones, recognition by a computer as a USB MIDI device, and no more than 15 ms of device latency. The device will use 5 V from USB-C without USB Power Delivery and generate a 3.3 V rail for the MCU and analog circuitry. I used 200 mA as a conservative preliminary power requirement, although this will need to be updated as decisions are made. Power components will be selected with sufficient maximum current overhead.
 
 Several implementation details were intentionally left open. We still need to select the exact STM32G4, piezo sensors, analog filter values, and number of populated channels. We also need measured current consumption before deciding whether an LDO is sufficient or a buck converter is necessary.
 
@@ -22,7 +19,7 @@ Several implementation details were intentionally left open. We still need to se
 
 **Objectives:** Investigate MCU selection, ADC architecture, and piezoelectric sensor options.
 
-Today was the day of our second TA meeting for the project. Tim had a chance to get started on the project, and I get caught up with our design so I spent time reviewing the STM32G4 family and how its ADCs are organized. The important distinction is that the large number of ADC channels does not mean that every input has its own converter. Multiple input channels are multiplexed into a smaller number of ADC cores. For our timing measurements, I'm thinking it would be useful to distribute the primary piezo channels across multiple ADCs to reduce the delay between samples. If we were to use the a single ADC on the STM32G4 at 0.25 µs, with up to 6 channels, we would see 5 x 0.25 µs of typical delay before the 6th channel is measured. More ADC allow parallelism, which can be a major benefit at least for the 3-4 piezos we're requiring for our design. This is why I'm very interested in utilizing the STM32G473x or STMG474x MCUs.
+Today was the day of our second TA meeting for the project. Tim had a chance to get started on the project, and I needed to get caught up with our design so I spent time reviewing the STM32G4 family and how its ADCs are organized. The important distinction is that the large number of ADC channels does not mean that every input has its own converter. Multiple input channels are multiplexed into a smaller number of ADC cores. For our timing measurements, I'm thinking it would be useful to distribute the primary piezo channels across multiple ADCs to reduce the delay between samples. If we were to use a single ADC on the STM32G4 at 0.25 µs, with up to 6 channels, we would see 5 x 0.25 µs of typical delay before the 6th channel is measured. More ADCs allow parallelism, which can be a major benefit at least for the 3-4 piezos we're requiring for our design. This is why I'm very interested in utilizing the STM32G473x or STM32G474x MCUs.
 
 The STM32G474 appears to be a strong candidate because it has 5 ADCs, native USB 2.0, DSP instructions, CORDIC/FMAC accelerators, 512 KB of Flash, and 128 KB of SRAM. I'm not sure how to estimate the exact SRAM or Flash we need, and I know that depends on implementation, but this is the highest values of both we can get in this specific family. Since we're not using on board Audio samples, it should make this sufficient. I'd like to stay away from dealing with PCB design with a SRAM chip or Flash memory chip if possible, because it adds a ton of variables. The 48- versus 64-pin package decision can wait until the required pins are known. Tim obtained an STM32G431 development board, which should still be useful for firmware and breadboard testing even if the final PCB uses a G474 or related part. We decided not to make external Flash part of the initial design because the MCU memory should be sufficient for short circular buffers and real-time processing.
 
@@ -35,11 +32,11 @@ I reviewed Tim's preliminary four-channel analog schematic. The overall approach
 **Objectives:** Develop the analog bias supply and review grounding and protection circuitry.
 
 I worked through how to generate the 1.65 V bias needed to center the piezo signals within the STM32's 0–3.3 V ADC range. The current plan is to divide the filtered analog 3.3 V rail using two equal resistors, filter the midpoint with capacitors, and buffer it with a unity-gain op-amp. A TLV9001 should be sufficient for this job and uses less power than using another high-bandwidth TLV906x amplifier. I named the resulting rail `1V65`.
-I was initially a bit confused with the design for the analog preprocessing components with the 1.65V source coming in through a 1 MΩ resistor, but I think this topology is actually better than just a simple resistor divider network, because it separates the voltage reference from the Analog Op Amps. I know this TLV9001 will add some noice from the op amp, and since it's in a non inverting voltage follower setup, it will still pass any noise to the analog network. I'm thinking we can add some spots for capacitors and hopefully we have enough time to measure noise on the breadboard before committing to this design for the first PCB order on the 30th.
+I was initially a bit confused with the design for the analog preprocessing components with the 1.65V source coming in through a 1 MΩ resistor, but I think this topology is actually better than just a simple resistor divider network, because it separates the voltage reference from the Analog Op Amps. I know this TLV9001 will add some noise from the op amp, and since it's in a non inverting voltage follower setup, it will still pass any noise to the analog network. I'm thinking we can add some spots for capacitors and hopefully we have enough time to measure noise on the breadboard before committing to this design for the first PCB order on the 30th.
 
 I also did an overall clean up of the board. I made the analog preprocessing components a bit cleaner with a 1V65 source, just to make the schematic more legible. I also changed component association numbers to make it a bit easier so we don't have randomly high numbered capacitors in certain places. I also DNP'd the Bidirectional TVS diodes on the Analog Preprocessing board until we have time to figure out if these are necessary. I think they are redundant, and potentially could harm the design with added parasitics. I get why Tim added it, but at the moment, we can either add the footprints to the board or decide to take them off before the PCB order.
 
-I was thinking that we should use one continuous ground plane rather than splitting analog and digital ground. I know that's not as common in mixed signal design, but if we keep the analog components and their return paths together through placement, while the USB and digital current paths are kept away from the sensitive ADC inputs, I think we'll have a perfectly capable board. I did consider a star grounding system between the Analog and Digital grounds, but I think it's a bit over kill for this design. We will still need proper routing, and ensure that analog and digital is separated, but I since we're not dealing in extremely high frequencies of noise, it should be perfectly fine to just filter what we can. The STM32's `VDDA` will be supplied from a filtered analog rail, with local decoupling at `VDDA`, `VREF+`, and `VSSA`. I also looked at the STM32 Schematic, and the pin layout is very generous for this as the analog power and components can all be on one bank of the chip.
+I was thinking that we should use one continuous ground plane rather than splitting analog and digital ground. I know that's not as common in mixed signal design, but if we keep the analog components and their return paths together through placement, while the USB and digital current paths are kept away from the sensitive ADC inputs, I think we'll have a perfectly capable board. I did consider a star grounding system between the Analog and Digital grounds, but I think it's a bit over kill for this design. We will still need proper routing, and ensure that analog and digital is separated, but since we're not dealing in extremely high frequencies of noise, it should be perfectly fine to just filter what we can. The STM32's `VDDA` will be supplied from a filtered analog rail, with local decoupling at `VDDA`, `VREF+`, and `VSSA`. I also looked at the STM32 Schematic, and the pin layout is very generous for this as the analog power and components can all be on one bank of the chip.
 
 I also have been looking into some other parts such as a TVS diode, an EFuse to limit incoming and outgoing current transients. I'll come back to this tomorrow.
 
@@ -49,14 +46,15 @@ The remaining analog questions are the coupling capacitor and bias-resistor valu
 
 **Objectives:** Develop the USB power supply schematic and investigate regulator and MCU options.
 
-I completed most of the power-supply schematic. The USB-C input uses 5.1 kΩ pull-down resistors on `CC1` and `CC2`, just to make the device act as a power sink; `SBU1` and `SBU2` are NC'd. A Würth 82400102 TVS/ESD array protects VBUS and the USB 2.0 data lines. I added a TPS2553 adjustable current-limited switch as an EFUSE, which is set with a 59k resistor on Ilim, and a solder jumper that can select either its protected output or raw VBUS during debugging. The jumper will allow us to at least verify if more of the downstream board works if the TPS2553 isn't working. The 59k resistor on Ilim still needs to be verified. Since this device has a Fault warning pin, which is pulled low when there is a fault, I decided to add a 100k pull DMP2045U-7 PMOS off of the TA order form, and the TPS2553 Fault pin should pull the gate of the PMOS low, causing a VGS = -5V, allowing the PMOS to drive an LED. It's not as simple as just running the LED through the Fault pin itself, but this is a bit more robust. This should give some more indication on when a fault occurs. This circuitry still needs to be reverified with power consumption as well as PMOS forward drive current. I'm currently asking the team if we want a power switch on the board, because the EN pin of the TPS2553 makes this very easy to add a low current switch. I also did consider the TPS2553-1, but that specific chip would require us to have some sort of EN reset circuit, but with the TPS2553, it will attempt to reset itself without requiring you reassert EN high.
+I completed most of the power-supply schematic. The USB-C input uses 5.1 kΩ pull-down resistors on `CC1` and `CC2`, just to make the device act as a power sink; `SBU1` and `SBU2` are NC'd. A Würth 82400102 TVS/ESD array protects VBUS and the USB 2.0 data lines. I added a TPS2553 adjustable current-limited switch as an EFUSE, which is set with a 59k resistor on Ilim, and a solder jumper that can select either its protected output or raw VBUS during debugging. The jumper will allow us to at least verify if more of the downstream board works if the TPS2553 isn't working. The 59k resistor on Ilim still needs to be verified. Since this device has a Fault warning pin, which is pulled low when there is a fault, I decided to add a 100 kΩ pull-up and a DMP2045U-7 PMOS off of the TA order form, and the TPS2553 Fault pin should pull the gate of the PMOS low, causing a VGS = -5V, allowing the PMOS to drive an LED. It's not as simple as just running the LED through the Fault pin itself, but this is a bit more robust. This should give some more indication on when a fault occurs. This circuitry still needs to be reverified with power consumption as well as PMOS forward drive current. I'm currently asking the team if we want a power switch on the board, because the EN pin of the TPS2553 makes this very easy to add a low current switch. I also did consider the TPS2553-1, but that specific chip would require us to have some sort of EN reset circuit, but with the TPS2553, it will attempt to reset itself without requiring you reassert EN high.
 
-
-After looking through the E-Shop, and TA order form, I landed on two regulators, one was the AP2112K-3.3 in SOT-223-5 or the LD1117S33 in SOT-223-3L. My concern is that we don't have an actual power requirement, so based off simple calculations is we're below a 200 mA estimate, we should be fine in either package, but since the we might be seeing 300 mA+ if our current budget is way underestimated, I feel more comfortable with the power dissipation capability of the LD1117S33, so that is what has currently been selected. It's a great option with low area requirements but better thermal dissipation than the AP2112K-3.3. At the preliminary worst-case load of 300 mA, its dissipation would be
+After looking through the E-Shop, and TA order form, I landed on two regulators, one was the AP2112K-3.3 in SOT-223-5 or the LD1117S33 in SOT-223-3L. My concern is that we don't have an actual power requirement, so based off simple calculations is we're below a 200 mA estimate, we should be fine in either package, but since we might be seeing 300 mA+ if our current budget is way underestimated, I feel more comfortable with the power dissipation capability of the LD1117S33, so that is what has currently been selected. It's a great option with low area requirements but better thermal dissipation than the AP2112K-3.3. At the preliminary worst-case load of 300 mA, its dissipation would be
 
 ```math
 P_D=(5.0-3.3)(0.300)=0.51\text{ W}
 ```
+
+*Equation 1.*
 
 This appears workable with appropriate copper area, but it needs to be checked thermally after assembly, especially because we're limited to 100 mm x 100 mm on one board. If the measured temperature or current is too high, a buck converter can be added before the LDO in a later revision. The buck converter may even get added for this round of the PCB order, depending on how much area we have left over. There are other components I'd rather see us incorporate first into the design.
 
@@ -67,7 +65,6 @@ I also started selecting the power indicators. There will probably be one LED on
 The power design is now ready for team review. The remaining items are selecting the final regulator capacitors, confirming the LED parts and resistors, adding test points, deciding whether we want a main power switch, and updating the current and thermal calculations after the other subsystem parts are fixed.
 
 Lastly I started looking for exact STM32G4 parts. I'm leaning towards the STM32G474RET6. The xxRxx designates a 64 total pin count, I'd prefer to have a 64 pin, those xxCxx may be possible for us to use, as it's a 48 pin count. 48 pins is the lowest we can select from. xxExx designates 512 KB of Flash memory, which is the highest available, so xxExx should remain unchanged. xxTxx gives us an LQFP package which should be very usable for this device. The only other indicator we could maybe make work for that location would be xxUxx but that's an UFQFPN, which would be much harder for us to verify. the xx6 indicator is just the maximum temperature range, at -40 to 85 degrees C. That should be fine for us. The xxx3 indicator would offer better thermals, but it shouldn't be an issue. Now, the only problem is that STM32G474RET6 is not easy to find. Currently, I've landed on buying an STM32G483RET6 from Digikey. It is $10.02 for one chip in single quantity tray, but we only need 3-5, and this will likely be the most expensive component of our board anyways. I'm waiting on the teams response on this one.
-
 
 ### September 28, 2026 — MCU Selection and Power Supply Review
 
@@ -107,9 +104,9 @@ I routed the USB data lines as a differential pair using KiCad's differential-pa
 
 The analog preprocessing components were placed together near the MCU's ADC inputs. I also tried to maintain similar routing arrangements between the individual channels where possible, since differences between channels could introduce additional uncertainty into our timing measurements.
 
-I considered the copper area available around the LD1117 for thermal dissipation and added ground stitching vias to connect the ground copper on both layers.
+I considered the copper area available around the LD1117 for thermal dissipation and added ground stitching vias to connect the ground copper on both layers (Figure 1).
 
-<!-- TODO: Insert initial PCB layout from September 29 Git history. -->
+![Initial Revision 1 PCB layout](images/rev1_pcb.png)
 
 *Figure 1. Initial two-layer PCB layout showing the placement of the MCU, analog preprocessing channels, and power supply circuitry.*
 
@@ -125,19 +122,15 @@ One of the remaining issues was the USB-C receptacle footprint. The clearance be
 
 I considered whether to adjust the locations of the non-plated holes or the solder pads. Moving the locating holes would potentially introduce mechanical alignment issues because the positions of the plastic locating pegs are fixed by the connector housing. Instead, we decided to move the affected solder pads slightly farther away from the holes.
 
-The connector's solder terminals protrude sufficiently from the housing that a small adjustment to the pad positions should not significantly affect our ability to solder the connector. This allows us to maintain the intended mechanical alignment while satisfying the fabrication clearance requirements.
+The connector's solder terminals protrude sufficiently from the housing that a small adjustment to the pad positions should not significantly affect our ability to solder the connector. This allows us to maintain the intended mechanical alignment while satisfying the fabrication clearance requirements (Figure 2).
 
-<!-- TODO: Insert USB-C receptacle mechanical drawing and adjusted PCB footprint. -->
+![USB-C receptacle footprint adjustment](images/usb_adjusted.png)
 
 *Figure 2. USB-C receptacle footprint showing the non-plated locating holes and adjacent solder pads.*
 
 I incorporated the updated connector footprint and the remaining changes to the analog preprocessing schematic into the PCB. I then completed the necessary placement and routing adjustments and reviewed the board for remaining manufacturing issues.
 
 The completed PCB measures approximately 92.89 mm × 79.01 mm, which is within the course's 100 mm × 100 mm fabrication constraint. Mounting holes were included so that the PCB can eventually be secured within the drum using a separate mechanical mounting structure.
-
-<!-- TODO: Insert final Revision 1 PCB front and rear renderings. -->
-
-*Figure 3. Completed Revision 1 PCB submitted for fabrication.*
 
 We completed the remaining manufacturing checks and submitted the board for fabrication through PCBWay.
 
@@ -175,18 +168,19 @@ I also worked on estimating the operating temperature of the LD1117S33 under the
 
 Using the previously calculated power dissipation of 0.51 W and an estimated junction-to-ambient thermal resistance of 110°C/W, the junction temperature can be approximated by
 
-$$
+```math
 T_J=T_A+P_D\theta_{JA}
-\tag{2}
-$$
+```
+
+*Equation 2.*
 
 Assuming an ambient temperature of 25°C,
 
-$$
-T_J=25+(0.51)(110)
-=81.1^\circ\text{C}
-\tag{3}
-$$
+```math
+T_J=25+(0.51)(110) =81.1^\circ\text{C}
+```
+
+*Equation 3.*
 
 This is below the regulator's maximum operating junction temperature of 125°C. However, the actual junction-to-ambient thermal resistance will depend on the PCB copper area and surrounding conditions, so this calculation should only be treated as a preliminary estimate.
 
@@ -200,61 +194,59 @@ While reviewing the design document, I also reviewed Tim's preliminary calculati
 
 Using the preliminary estimate of 2.5 ms for propagation across a distance of 10 inches, the corresponding propagation velocity is
 
-$$
+```math
 v=\frac{d}{\Delta t}
-\tag{4}
-$$
+```
+
+*Equation 4.*
 
 Converting the distance to meters,
 
-$$
+```math
 d=(10)(0.0254)=0.254\text{ m}
-\tag{5}
-$$
+```
+
+*Equation 5.*
 
 The estimated propagation velocity is therefore
 
-$$
-v=\frac{0.254}{0.0025}
-=101.6\text{ m/s}
-\tag{6}
-$$
+```math
+v=\frac{0.254}{0.0025} =101.6\text{ m/s}
+```
+
+*Equation 6.*
 
 At a sampling frequency of 100 kS/s, the sampling period is
 
-$$
-T_s=\frac{1}{f_s}
-=\frac{1}{100,000}
-=10\ \mu\text{s}
-\tag{7}
-$$
+```math
+T_s=\frac{1}{f_s} =\frac{1}{100,000} =10\ \mu\text{s}
+```
+
+*Equation 7.*
 
 The approximate distance traveled by the wave during one sampling interval is
 
-$$
+```math
 \Delta d=vT_s
-\tag{8}
-$$
+```
 
-$$
-\Delta d=(101.6)(10\times10^{-6})
-=1.016\text{ mm}
-\tag{9}
-$$
+*Equation 8.*
+
+```math
+\Delta d=(101.6)(10\times10^{-6}) =1.016\text{ mm}
+```
+
+*Equation 9.*
 
 Using an approximate usable drumhead radius of 152.4 mm and dividing it into ten radial zones gives a nominal zone width of
 
-$$
-w_{\text{zone}}=\frac{152.4}{10}
-=15.24\text{ mm}
-\tag{10}
-$$
+```math
+w_{\text{zone}}=\frac{152.4}{10} =15.24\text{ mm}
+```
+
+*Equation 10.*
 
 This corresponds to approximately 15 sampling intervals over the distance of one radial zone.
-
-<!-- TODO: Insert diagram showing sensor separation, wave propagation, and radial zone geometry. -->
-
-*Figure 4. Preliminary sensor geometry and radial zone dimensions used for sampling frequency analysis.*
 
 These calculations suggest that a sampling frequency of 100 kS/s should provide sufficient temporal resolution for distinguishing ten radial zones. However, the calculated propagation distance per sample does not directly represent the final localization accuracy.
 
@@ -265,7 +257,6 @@ For this reason, I want the analog preprocessing channels to have reasonably con
 For analog preprocessing verification, I want to measure the idle output voltage, maximum and minimum output voltages during sensor excitation, and relative propagation delay between channels. The relative propagation delay can be evaluated by applying a common input signal to multiple preprocessing channels and comparing their outputs.
 
 The actual localization accuracy will need to be established through physical testing once the complete system is assembled.
-
 
 ### October 5–6, 2026 — Component Selection and Procurement
 
@@ -300,17 +291,17 @@ In the Revision 1 schematic, however, the protection circuitry is positioned bef
 
 Since the clamp is located before the AC coupling capacitor, it does not directly limit the voltage at the operational amplifier input after biasing. The negative portion of the original piezoelectric waveform may also be clipped before the signal is biased.
 
-This is particularly undesirable because the shape and timing of the piezoelectric waveform are important for our localization algorithm.
+This is particularly undesirable because the shape and timing of the piezoelectric waveform are important for our localization algorithm (Figure 3).
 
-<!-- TODO: Insert Revision 1 analog preprocessing schematic highlighting the incorrect clamp placement. -->
+![Original analog preprocessing circuit](images/incorrect_bat54s.png)
 
-*Figure 5. Original Revision 1 analog preprocessing topology, with the protection circuitry preceding the AC coupling and bias network.*
+*Figure 3. Original Revision 1 analog preprocessing topology, with the protection circuitry preceding the AC coupling and bias network.*
 
-I revised the circuitry so that the protection diodes limit the signal after AC coupling and DC biasing. This should allow the bipolar piezoelectric signal to be centered around 1.65 V before its voltage excursions are limited.
+I revised the circuitry so that the protection diodes limit the signal after AC coupling and DC biasing. This should allow the bipolar piezoelectric signal to be centered around 1.65 V before its voltage excursions are limited (Figure 4).
 
-<!-- TODO: Insert corrected Revision 1.1 analog preprocessing schematic. -->
+![Corrected analog preprocessing circuit](images/correct_bat54s.png)
 
-*Figure 6. Revised analog preprocessing topology with the protection circuitry following the AC coupling and bias network.*
+*Figure 4. Revised analog preprocessing topology with the protection circuitry following the AC coupling and bias network.*
 
 Since the first PCB revision has already been submitted for fabrication, this correction will need to be incorporated into Revision 1.1. I would still like to make the original boards usable for preliminary firmware development and electrical testing if the circuitry can be modified after fabrication.
 
@@ -324,10 +315,11 @@ The PCB currently uses generic 1 × 2 through-hole connector footprints with a p
 
 The difference in pin spacing is
 
-$$
+```math
 \Delta p=2.54-2.50=0.04\text{ mm}
-\tag{11}
-$$
+```
+
+*Equation 11.*
 
 Since these are only two-pin connectors, I do not expect this small difference to prevent assembly. A connector with a larger number of pins would be more problematic because the difference in spacing would accumulate across the length of the connector.
 
@@ -335,11 +327,11 @@ My larger concern is the difference in the physical dimensions of the connector 
 
 One of the capacitors in the revised PCB layout is positioned relatively close to a connector, which makes it particularly important to check the actual connector dimensions.
 
-I updated the PCB footprints to use the correct JST-XH dimensions and reviewed the surrounding component placement.
+I updated the PCB footprints to use the correct JST-XH dimensions and reviewed the surrounding component placement (Figure 5).
 
-<!-- TODO: Insert comparison of generic 2.54 mm header and JST-XH footprints. -->
+![Generic and JST-XH connector footprint comparison](images/jst_vs_2.54.png)
 
-*Figure 7. Comparison of the original generic connector footprint and the corrected JST-XH footprint.*
+*Figure 5. Comparison of the original generic connector footprint and the corrected JST-XH footprint.*
 
 If the existing Revision 1.1 boards have mechanical clearance issues during assembly, we can submit the corrected PCB during a later fabrication round.
 
@@ -366,17 +358,13 @@ Finding suitable breakout boards was somewhat difficult because of the different
 
 I was also able to adapt an available breakout board for the ferrite bead. Although this is not representative of how the ferrite bead will be implemented on the final PCB, it allowed me to include the selected component in the breadboard version of the analog supply filtering circuit.
 
-The resistors, tantalum capacitors, and ceramic capacitors available through student self-service were sufficient for the breadboard, so I used those where appropriate.
+The resistors, tantalum capacitors, and ceramic capacitors available through student self-service were sufficient for the breadboard, so I used those where appropriate (Figure 6).
 
-<!-- TODO: Insert photographs of the surface-mount components soldered onto breakout boards, if available. -->
+![Surface-mount components on breakout boards](images/breakout.png)
 
-*Figure 8. Surface-mount components adapted for breadboard testing using breakout boards and perfboard.*
+*Figure 6. Example of the surface-mount components adapted for breadboard testing using breakout boards and perfboard.*
 
 I assembled the power supply circuitry, including the 3.3 V regulator, ferrite bead filtering network, and buffered 1.65 V reference. This allowed me to evaluate the basic power supply architecture independently before connecting it to the rest of the system.
-
-<!-- TODO: Insert photograph of the completed breadboard power supply. -->
-
-*Figure 9. Breadboard implementation of the power supply and analog voltage reference circuitry.*
 
 I measured the supply voltages using an oscilloscope and observed approximately 40 mV of ripple on the 3.3 V supply and 1.65 V reference. I did not save the oscilloscope waveforms during this preliminary testing.
 
@@ -396,20 +384,11 @@ The objective was to demonstrate that the individual subsystems could operate to
 
 We were able to get the signal acquisition working with the combined circuitry. This gives us a functional preliminary implementation of the signal acquisition path and should be sufficient for demonstrating the electrical architecture during the upcoming breadboard demonstration.
 
-<!-- TODO: Insert photograph of the integrated breadboard and STM32 development board. -->
-
-*Figure 10. Integrated breadboard prototype containing the power supply, analog preprocessing circuitry, and STM32 development board.*
-
 I also began printing Tim's preliminary mechanical sensor mounting design so that we could demonstrate some of the physical integration with the drum.
 
 The mounting structure consists of four printed sections. I worked through the print orientation and support requirements for one of the sections, particularly around the recessed features in the design. I wanted to avoid excessive support material in areas where it would be difficult to remove after printing.
 
 At this stage, the mechanical structure is primarily intended to demonstrate the proposed mounting arrangement. The final mechanical design will likely require further changes once we have more experience with sensor placement and the physical dimensions of the drum.
-
-<!-- TODO: Insert photograph of the preliminary printed mounting section. -->
-
-*Figure 11. Preliminary 3D-printed sensor mounting structure prepared for the breadboard demonstration.*
-
 
 ### October 14–15, 2026 — Revision 1.1 PCB Development and Review
 
@@ -419,11 +398,13 @@ I continued working on Revision 1.1 of the PCB. In addition to the corrected ana
 
 While reviewing the [LD1117 datasheet](https://www.st.com/resource/en/datasheet/ld1117.pdf), I noticed that the SO-8 package has a lower specified junction-to-ambient thermal resistance than the SOT-223 package under the manufacturer's specified mounting conditions.
 
-Since we have not yet measured the actual power consumption or thermal performance of Revision 1, I decided to include the alternative regulator and its associated passive components on Revision 1.1. These components will be marked DNP until testing determines whether the alternative regulator is necessary.
+Since we have not yet measured the actual power consumption or thermal performance of Revision 1, I decided to include the alternative regulator and its associated passive components on Revision 1.1. These components will be marked DNP until testing determines whether the alternative regulator is necessary (Figure 7).
 
-<!-- TODO: Insert schematic and PCB layout of the alternative regulator circuitry. -->
+![Alternative voltage regulator circuit](images/so8_schematic.png)
 
-*Figure 12. Alternative SO-8 voltage regulator circuitry included in Revision 1.1.*
+![Alternative voltage regulator layout](images/so8_layout.png)
+
+*Figure 7. Alternative SO-8 voltage regulator circuitry included in Revision 1.1.*
 
 I completed the schematic and layout work associated with the additional regulator. Due to other time commitments, Tim completed most of the remaining Revision 1.1 PCB layout modifications.
 
@@ -447,11 +428,11 @@ Today we assembled the first revision of our PCB.
 
 We used a solder paste stencil to apply solder paste to the surface-mount component pads, placed the components, and used the reflow oven to solder them. The through-hole connectors were soldered by hand after reflow.
 
-There were some solder bridges between the STM32 pins following assembly. I used the hot air rework station and a fine-tip soldering iron to remove the bridges and inspect the affected connections.
+There were some solder bridges between the STM32 pins following assembly. I used the hot air rework station and a fine-tip soldering iron to remove the bridges and inspect the affected connections (Figure 8).
 
-<!-- TODO: Insert photograph of the assembled Revision 1 PCB before circuit rework. -->
+![Assembled Revision 1 PCB before rework](images/rev1_assembled.png)
 
-*Figure 13. Assembled Revision 1 PCB prior to analog preprocessing modifications.*
+*Figure 8. Assembled Revision 1 PCB prior to analog preprocessing modifications.*
 
 #### Analog Preprocessing Rework
 
@@ -461,15 +442,15 @@ Since the Revision 1 PCB was fabricated with the incorrect ordering of the prote
 
 I identified the traces that needed to be disconnected and the points where new electrical connections could be made. I cut approximately 16 traces across the PCB and soldered flying wires between the appropriate component pads to reroute the circuitry.
 
-The objective was to reproduce the corrected analog preprocessing topology without requiring us to wait for Revision 1.1. This was particularly important because the incorrect protection topology could allow the operational amplifier inputs to experience voltages outside their intended operating range.
+The objective was to reproduce the corrected analog preprocessing topology without requiring us to wait for Revision 1.1. This was particularly important because the incorrect protection topology could allow the operational amplifier inputs to experience voltages outside their intended operating range (Figure 9).
 
-<!-- TODO: Insert annotated Revision 1 PCB layout identifying trace cuts and jumper connections. -->
+![Locations on schematic showing trace cuts](images/rev1_cuts.png)
 
-*Figure 14. PCB modifications required to implement the corrected analog preprocessing topology.*
+*Figure 9. PCB trace cutting required to implement the corrected analog preprocessing topology. Circuit then followed Figure 4, by also swapping the location of the 0805 resistor and capacitors. R4 was DNP'd.*
 
-<!-- TODO: Insert photograph of the physically reworked PCB. -->
+![Revision 1 PCB after rework](images/rev1_adjusted.png)
 
-*Figure 15. Revision 1 PCB following trace cutting and flying-wire modifications.*
+*Figure 10. Revision 1 PCB following trace cutting and flying-wire modifications.*
 
 The modifications were relatively straightforward because the affected components and traces were accessible on the PCB.
 
@@ -499,15 +480,17 @@ Using a USB power meter, we measured an approximate input current of 40 mA befor
 
 At a nominal USB supply voltage of 5 V, this corresponds to an approximate input power of
 
-$$
+```math
 P_{\text{IN}}=V_{\text{BUS}}I_{\text{IN}}
-\tag{12}
-$$
+```
 
-$$
+*Equation 12.*
+
+```math
 P_{\text{IN}}=(5)(0.040)=0.20\text{ W}
-\tag{13}
-$$
+```
+
+*Equation 13.*
 
 This is considerably below our preliminary system current estimate of 200 mA. However, the measurement does not represent the operating current with continuous ADC acquisition, signal processing, and USB MIDI communication enabled.
 
@@ -516,10 +499,6 @@ This is considerably below our preliminary system current estimate of 200 mA. Ho
 After correcting the analog preprocessing circuitry, we used a function generator to apply a known waveform to the analog inputs and monitored the conditioned outputs using an oscilloscope.
 
 The purpose of this test was to verify that the modified circuitry was functioning and that the conditioned signals could be supplied to the MCU's ADC inputs.
-
-<!-- TODO: Insert test setup diagram showing the function generator, analog preprocessing circuitry, and oscilloscope connections. -->
-
-*Figure 16. Preliminary test setup used to verify the reworked analog preprocessing circuitry.*
 
 The modified circuitry operated successfully. This allows us to continue developing and testing the firmware using Revision 1 while waiting for the corrected Revision 1.1 boards.
 
@@ -549,14 +528,13 @@ I considered separating the sensor mounting cups from the main supporting struct
 
 I also began considering whether a central sensor could be supported independently of the peripheral sensors.
 
-I created a preliminary model in Fusion to investigate the dimensions and tolerances between some of the proposed mechanical features. This was primarily intended to evaluate the feasibility of the mounting concept rather than establish a finalized mechanical design.
+I created a preliminary model in Fusion to investigate the dimensions and tolerances between some of the proposed mechanical features. This was primarily intended to evaluate the feasibility of the mounting concept rather than establish a finalized mechanical design (Figure 11).
 
-<!-- TODO: Insert preliminary Fusion model or conceptual sketch of the adjustable sensor mounting arrangement. -->
+![Preliminary adjustable piezo mounting design](images/initial_piezo_mount.png)
 
-*Figure 17. Preliminary adjustable piezoelectric sensor mounting concept.*
+*Figure 11. Preliminary adjustable piezoelectric sensor mounting concept.*
 
 There are still several unresolved questions regarding how the sensors should be coupled to the mesh and how much adjustment is actually necessary. I would prefer to resolve these questions through physical sensor testing before committing to a complete mechanical structure.
-
 
 ### October 28, 2026 — Revision 2 Design Objectives and System Architecture
 
@@ -594,10 +572,6 @@ To accomplish this, I will need to incorporate several additional subsystems:
 | Rotary encoder | Allow the user to adjust volume and other settings without a host computer. |
 
 The display and rotary encoder are initially intended to provide a means of controlling the audio output level. However, having both components available would also allow us to implement additional configuration options in the future.
-
-<!-- TODO: Insert preliminary Revision 2 system block diagram. -->
-
-*Figure 18. Proposed Revision 2 system architecture incorporating standalone audio, battery power, external memory, and user interface peripherals.*
 
 I want to retain the existing analog preprocessing topology and ADC architecture as much as possible. This should allow the localization firmware to continue being developed without requiring substantial changes to the underlying signal acquisition process.
 
@@ -669,11 +643,11 @@ There are several features of this device that are particularly useful for our a
 
 The power-path management is particularly important because I would like the drum to remain usable while connected to USB, regardless of whether the battery is currently charging.
 
-I also want the MCU to be able to configure the charging current based on the available USB input current and the operating requirements of the system.
+I also want the MCU to be able to configure the charging current based on the available USB input current and the operating requirements of the system (Figure 12).
 
-<!-- TODO: Insert BQ25601 functional block diagram or preliminary charging schematic. -->
+![BQ25601 battery charging circuit](images/bq25601_schematic.png)
 
-*Figure 19. Proposed battery charging and system power-path architecture using the BQ25601.*
+*Figure 12. Proposed battery charging and system power-path architecture using the BQ25601.*
 
 One assumption I initially made was that the BQ25601 could also provide a regulated system output suitable for directly supplying the remainder of the circuitry. After reviewing its operation in more detail, I realized that the system output is not a fixed regulated 3.3 V rail.
 
@@ -701,10 +675,6 @@ The PCM5100A will convert the digital audio stream into an analog signal for the
 
 Both audio output paths should be able to receive the same digital audio stream from the STM32's SAI peripheral.
 
-<!-- TODO: Insert preliminary digital audio subsystem block diagram. -->
-
-*Figure 20. Proposed digital audio architecture using a shared serial audio interface for the headphone and speaker output paths.*
-
 This arrangement avoids the need to dedicate separate serial audio peripherals to the two output paths. This is particularly important given the limited number of available pins on the 48-pin STM32.
 
 I still need to determine how the individual audio output paths will be enabled and disabled, particularly when headphones are connected or when the device is operating exclusively as a USB MIDI controller.
@@ -717,10 +687,11 @@ I want to operate the audio circuitry at a sample rate of 48 kHz using a stereo 
 
 The required bit clock frequency is
 
-$$
+```math
 f_{\text{BCLK}}=f_sN_{\text{CH}}N_{\text{BITS}}
-\tag{14}
-$$
+```
+
+*Equation 14.*
 
 where:
 
@@ -730,47 +701,41 @@ where:
 
 For the intended configuration,
 
-$$
-f_{\text{BCLK}}=(48,000)(2)(32)
-=3.072\text{ MHz}
-\tag{15}
-$$
+```math
+f_{\text{BCLK}}=(48,000)(2)(32) =3.072\text{ MHz}
+```
+
+*Equation 15.*
 
 I began investigating the use of a 12.288 MHz external oscillator because this frequency is an integer multiple of the desired audio sampling frequency.
 
-$$
+```math
 \frac{12.288\text{ MHz}}{48\text{ kHz}}=256
-\tag{16}
-$$
+```
+
+*Equation 16.*
 
 The required bit clock can therefore be obtained from the oscillator frequency using an effective division ratio of four.
 
-$$
-f_{\text{BCLK}}=
-\frac{12.288\text{ MHz}}{4}
-=3.072\text{ MHz}
-\tag{17}
-$$
+```math
+f_{\text{BCLK}}= \frac{12.288\text{ MHz}}{4} =3.072\text{ MHz}
+```
+
+*Equation 17.*
 
 The corresponding stereo frame clock is
 
-$$
-f_{\text{LRCLK}}=
-\frac{3.072\text{ MHz}}{64}
-=48\text{ kHz}
-\tag{18}
-$$
+```math
+f_{\text{LRCLK}}= \frac{3.072\text{ MHz}}{64} =48\text{ kHz}
+```
+
+*Equation 18.*
 
 This provides a convenient reference frequency for generating the desired audio clocks without introducing fractional frequency errors through the clock division ratios.
 
 I will still need to determine the appropriate STM32 clock-tree configuration. In addition to the audio clocks, the MCU needs a sufficiently high system clock for signal processing and a valid 48 MHz clock for USB communication.
 
-<!-- TODO: Insert STM32CubeMX clock configuration or preliminary clock-tree diagram. -->
-
-*Figure 21. Proposed clock architecture for generating the system, USB, and digital audio clocks.*
-
 The primary reason for introducing the external oscillator is to support the digital audio circuitry. I would like to retain the existing ADC acquisition and localization architecture while adding the clocking requirements associated with standalone audio.
-
 
 ### November 4–5, 2026 — Voltage Regulation and Power Distribution
 
@@ -795,10 +760,11 @@ I initially considered generating 3.3 V directly from the buck-boost converter a
 
 One difficulty with designing an LC filter is determining the appropriate attenuation characteristics relative to the switching regulator's noise spectrum. Although I can calculate the nominal resonant frequency of an ideal LC filter using
 
-$$
+```math
 f_0=\frac{1}{2\pi\sqrt{LC}}
-\tag{19}
-$$
+```
+
+*Equation 19.*
 
 this alone does not establish the actual attenuation, damping, or interaction with the switching regulator and downstream loads.
 
@@ -814,11 +780,11 @@ To provide sufficient voltage overhead for the linear regulators, I changed the 
 
 The nominal voltage available across each linear regulator is therefore
 
-$$
-V_{\text{HEADROOM}}=3.6-3.3
-=0.3\text{ V}
-\tag{20}
-$$
+```math
+V_{\text{HEADROOM}}=3.6-3.3 =0.3\text{ V}
+```
+
+*Equation 20.*
 
 The selected regulators must maintain regulation at the expected load currents with this relatively small input-to-output voltage difference. The actual available headroom will also depend on the buck-boost output tolerance, transient response, and PCB voltage drops.
 
@@ -828,24 +794,21 @@ The resulting architecture allows the switching regulator to provide the interme
 
 The analog preprocessing circuitry will retain its existing 1.65 V reference architecture.
 
-<!-- TODO: Insert Revision 2 power distribution block diagram showing the BQ25601, buck-boost converter, and downstream voltage regulators. -->
-
-*Figure 22. Revised power distribution architecture using a 3.6 V intermediate supply and separate regulated 3.3 V supplies.*
-
 The disadvantage of this architecture is the additional power dissipated by the linear regulators. However, the relatively small voltage difference between the input and output should limit this additional dissipation.
 
 For example, at a hypothetical combined regulated load of 500 mA, the total linear regulator dissipation would be approximately
 
-$$
+```math
 P_D=(V_{\text{IN}}-V_{\text{OUT}})I_{\text{OUT}}
-\tag{21}
-$$
+```
 
-$$
-P_D=(3.6-3.3)(0.5)
-=0.15\text{ W}
-\tag{22}
-$$
+*Equation 21.*
+
+```math
+P_D=(3.6-3.3)(0.5) =0.15\text{ W}
+```
+
+*Equation 22.*
 
 The additional power dissipation and component count are acceptable tradeoffs if they reduce the likelihood of encountering power supply noise issues during hardware integration.
 
@@ -865,43 +828,43 @@ The input current required by the buck-boost converter increases as its input vo
 
 The converter output power can be calculated using
 
-$$
+```math
 P_{\text{OUT}}=V_{\text{OUT}}I_{\text{OUT}}
-\tag{23}
-$$
+```
+
+*Equation 23.*
 
 Using a conservative maximum intermediate supply current of 2 A,
 
-$$
-P_{\text{OUT}}=(3.6)(2)
-=7.2\text{ W}
-\tag{24}
-$$
+```math
+P_{\text{OUT}}=(3.6)(2) =7.2\text{ W}
+```
+
+*Equation 24.*
 
 Accounting for converter efficiency,
 
-$$
+```math
 P_{\text{IN}}=\frac{P_{\text{OUT}}}{\eta}
-\tag{25}
-$$
+```
+
+*Equation 25.*
 
 The corresponding input current is
 
-$$
-I_{\text{IN}}=
-\frac{V_{\text{OUT}}I_{\text{OUT}}}
-{\eta V_{\text{IN}}}
-\tag{26}
-$$
+```math
+I_{\text{IN}}= \frac{V_{\text{OUT}}I_{\text{OUT}}} {\eta V_{\text{IN}}}
+```
+
+*Equation 26.*
 
 Using a conservative efficiency estimate of 80% and a battery voltage of 2.7 V,
 
-$$
-I_{\text{IN}}=
-\frac{(3.6)(2)}{(0.8)(2.7)}
-=3.33\text{ A}
-\tag{27}
-$$
+```math
+I_{\text{IN}}= \frac{(3.6)(2)}{(0.8)(2.7)} =3.33\text{ A}
+```
+
+*Equation 27.*
 
 This exceeds the recommended discharge current of the battery I am considering.
 
@@ -921,11 +884,11 @@ After reviewing the output current capabilities of the available converters unde
 
 The output current capability of a buck-boost converter cannot be treated as a single constant value across its entire operating voltage range. The available output current depends on the input voltage, output voltage, efficiency, and internal current limits.
 
-I therefore need to consider the converter's operating characteristics near the lowest intended battery voltage rather than only its nominal current rating.
+I therefore need to consider the converter's operating characteristics near the lowest intended battery voltage rather than only its nominal current rating (Figure 13).
 
-<!-- TODO: Insert relevant TPS63802 output current characteristic and final buck-boost schematic. -->
+![TPS63802 buck-boost converter circuit](images/tps63802.png)
 
-*Figure 23. TPS63802 buck-boost converter implementation and relevant low-input-voltage operating characteristics.*
+*Figure 13. TPS63802 buck-boost converter implementation.*
 
 #### Battery Discharge Protection
 
@@ -945,11 +908,11 @@ The fuel gauge provides a means of monitoring battery voltage and estimating the
 
 More importantly for the electrical design, the MAX17048 includes a configurable alert output. I can configure the relevant low-battery alert through I2C and use the resulting hardware signal to disable the system power supply.
 
-This should allow the normal battery discharge limit to be established independently of the BQ25601's internal undervoltage protection.
+This should allow the normal battery discharge limit to be established independently of the BQ25601's internal undervoltage protection (Figure 14).
 
-<!-- TODO: Insert MAX17048 schematic showing battery connections, I2C interface, and alert output. -->
+![MAX17048 battery fuel gauge circuit](images/max17048.png)
 
-*Figure 24. Battery monitoring circuitry using the MAX17048 fuel gauge.*
+*Figure 14. Battery monitoring circuitry using the MAX17048 fuel gauge.*
 
 I would prefer to implement the actual low-battery shutdown through hardware rather than require the MCU to continuously monitor the battery and execute a shutdown sequence. This will also help reduce the number of additional MCU pins required for power management.
 
@@ -1004,10 +967,11 @@ Defining the following logical conditions:
 
 The intended regulator enable behavior can be represented by
 
-$$
+```math
 E=U+(S\cdot B)
-\tag{28}
-$$
+```
+
+*Equation 28.*
 
 where addition represents a logical OR operation and multiplication represents a logical AND operation.
 
@@ -1021,11 +985,11 @@ where addition represents a logical OR operation and multiplication represents a
 
 I initially considered implementing this behavior using discrete transistor logic. However, the resulting circuitry was becoming unnecessarily complicated relative to the required logical function.
 
-I decided to use dedicated logic circuitry instead.
+I decided to use dedicated logic circuitry instead (Figure 15).
 
-<!-- TODO: Insert final system regulator enable schematic, including the battery alert, physical power switch, and USB presence signals. -->
+![Hardware power enable logic](images/enable_logic.png)
 
-*Figure 25. Hardware logic controlling the system regulator enable signal.*
+*Figure 15. Hardware logic controlling the system regulator enable signal.*
 
 This implementation allows the battery discharge threshold to be configured by the MCU through I2C while allowing the resulting shutdown to occur independently of firmware execution.
 
@@ -1045,11 +1009,11 @@ This also prevents the unused audio output circuitry from continuously drawing u
 
 I am considering implementing the physical selection using a sliding mechanical cover associated with the headphone connector. The position of the cover will actuate a switch that selects the appropriate audio output path.
 
-The mechanical implementation still needs to be designed, but establishing the electrical interface now allows me to incorporate the necessary control circuitry into the PCB.
+The mechanical implementation still needs to be designed, but establishing the electrical interface now allows me to incorporate the necessary control circuitry into the PCB (Figure 16).
 
-<!-- TODO: Insert audio output selection and shutdown logic schematic. -->
+![Audio output selection and shutdown logic](images/audio_shutdown.png)
 
-*Figure 26. Hardware audio output selection circuitry with a shared MCU-controlled shutdown signal.*
+*Figure 16. Hardware audio output selection circuitry with a shared MCU-controlled shutdown signal.*
 
 I also needed to account for the shutdown and mute timing requirements of the audio components. I incorporated diode logic, an RC timing network, and Schmitt-trigger buffering to provide the necessary control signal behavior.
 
@@ -1094,10 +1058,6 @@ I ultimately selected a four-layer PCB with the following general layer assignme
 | In2.Cu | Power distribution |
 | B.Cu | Additional signal routing and ground copper |
 
-<!-- TODO: Insert selected PCB layer stackup diagram. -->
-
-*Figure 27. Four-layer PCB stackup selected for Revision 2.*
-
 The primary advantage of this arrangement is that the top-side circuitry has an adjacent ground reference plane. This is particularly useful because most of the components and sensitive signal routing will be located on the top side.
 
 One disadvantage is that signals routed on the bottom layer are adjacent to the internal power distribution layer rather than a dedicated ground plane.
@@ -1118,28 +1078,33 @@ The switching power circuitry requires particular attention to the placement of 
 
 I also want to retain the existing analog preprocessing topology and maintain appropriate separation between the analog circuitry and the new switching power and audio circuitry.
 
-The four-layer stackup provides considerably more flexibility for distributing the power rails without requiring as many interruptions to the signal routing layers.
+The four-layer stackup provides considerably more flexibility for distributing the power rails without requiring as many interruptions to the signal routing layers (Figure 17).
 
-<!-- TODO: Insert completed Revision 2 PCB layout with individual copper layers visible. -->
+![Final Revision 2 PCB layout on F.Cu](images/rev2_f.png)
 
-*Figure 28. Completed four-layer Revision 2 PCB layout.*
+![Final Revision 2 PCB layout on In1.Cu](images/rev2_in1.png)
+
+![Final Revision 2 PCB layout on In2.Cu](images/rev2_in2.png)
+
+![Final Revision 2 PCB layout on B.Cu](images/rev2_b.png)
+
+*Figure 17. Completed four-layer Revision 2 PCB layout.*
 
 #### Final Layout Review
 
 I spent additional time reviewing component footprints, routing, silkscreen labeling, and the accessibility of the individual connectors and peripherals.
 
-I added labels identifying the different voltage rails and peripheral connections to make the PCB easier to work with during assembly and debugging.
+I added labels identifying the different voltage rails and peripheral connections to make the PCB easier to work with during assembly and debugging (Figure 18).
 
-<!-- TODO: Insert front and rear Revision 2 PCB renderings. -->
+![Revision 2 PCB 3D rendering](images/rev2_3d.png)
 
-*Figure 29. Final experimental Revision 2 PCB renderings.*
+*Figure 18. Final experimental Revision 2 PCB renderings.*
 
 I have now completed the primary PCB design work and committed the experimental design to its own development branch.
 
 The next step is to arrange fabrication, purchase the additional components, and begin developing the mechanical structures required to integrate the expanded hardware into the drum.
 
 There is still a substantial amount of work required to bring up all of the new peripherals. However, retaining the existing analog preprocessing and localization architecture should allow the original project functionality to remain independent of the development of the additional standalone features.
-
 
 ### November 8, 2026 — Revision 2 Fabrication Order
 
@@ -1165,10 +1130,6 @@ The board also incorporates provisions for the additional piezoelectric input ch
 
 The availability of Revision 1.1 is particularly important now that I have submitted the experimental Revision 2 PCB for fabrication. We can continue developing and testing the original project functionality without being dependent on the successful integration of the additional Revision 2 peripherals.
 
-<!-- TODO: Insert photograph of assembled Revision 1.1 PCB. -->
-
-*Figure 30. Assembled Revision 1.1 PCB incorporating the corrected analog preprocessing circuitry.*
-
 ### November 11, 2026 — Battery Temperature Monitoring Design Correction
 
 **Objectives:** Review and document the battery charging circuitry, investigate an error in the battery temperature monitoring circuit, and identify a correction that can be implemented on the fabricated PCB.
@@ -1183,10 +1144,6 @@ The thermistor resistor network is intended to be supplied from the BQ25601's RE
 
 The internal temperature detection thresholds are referenced to REGN, which means that supplying the thermistor network from a different voltage changes the relationship between the thermistor resistance and the internal temperature thresholds.
 
-<!-- TODO: Insert comparison of the BQ25601 recommended thermistor circuit and the implemented Revision 2 circuit. -->
-
-*Figure 31. Comparison of the recommended REGN-referenced thermistor network and the incorrectly implemented 3.3 V-referenced network.*
-
 #### Investigation of Possible Corrections
 
 Since the PCB has already been ordered, I began investigating whether the problem could be corrected without fabricating another PCB.
@@ -1195,13 +1152,11 @@ I initially considered changing the resistor values in the existing thermistor n
 
 For a simplified thermistor voltage divider, the output voltage can be expressed as
 
-$$
-V_{\text{TS}}=
-V_{\text{SUPPLY}}
-\frac{R_{\text{NTC}}}
-{R_{\text{PULLUP}}+R_{\text{NTC}}}
-\tag{29}
-$$
+```math
+V_{\text{TS}}= V_{\text{SUPPLY}} \frac{R_{\text{NTC}}} {R_{\text{PULLUP}}+R_{\text{NTC}}}
+```
+
+*Equation 29.*
 
 The thermistor resistance changes with temperature, producing a corresponding change in the divider output voltage.
 
@@ -1215,7 +1170,7 @@ Neither option is particularly desirable because it would introduce additional h
 
 #### Repurposing the Auxiliary MCU Pin
 
-While considering these alternatives, I realized that I had intentionally left one MCU pin available for auxiliary functionality during the original PCB design.
+While considering these alternatives, I realized that I had intentionally left MCU pin PA4 available for auxiliary functionality during the original PCB design.
 
 This pin is connected to configurable resistor and capacitor footprints. I originally intended to use it as a DAC output that could be connected externally to the analog preprocessing inputs to evaluate the relative characteristics of the ADC channels.
 
@@ -1226,10 +1181,6 @@ After reviewing the STM32 pin assignments again, I realized that this pin also s
 This provides another potential solution to the battery temperature monitoring problem without requiring an additional PCB or dedicated temperature monitoring IC.
 
 I can configure the auxiliary circuitry as a thermistor voltage divider and use the STM32 to measure the battery temperature directly.
-
-<!-- TODO: Insert auxiliary MCU pin schematic and proposed thermistor divider configuration. -->
-
-*Figure 32. Configurable auxiliary MCU connection repurposed for battery thermistor measurements.*
 
 The MCU already communicates with the BQ25601 over I2C, so it should be possible to implement temperature-dependent charging control through firmware.
 
@@ -1245,11 +1196,11 @@ I reviewed the existing firmware in the Git repository to better understand how 
 
 At the intended piezoelectric sampling frequency of 100 kS/s, the available sampling interval is
 
-$$
-T_s=\frac{1}{100,000}
-=10\ \mu\text{s}
-\tag{30}
-$$
+```math
+T_s=\frac{1}{100,000} =10\ \mu\text{s}
+```
+
+*Equation 30.*
 
 The STM32 ADC conversion time is considerably shorter than this interval under the intended operating configuration.
 
@@ -1309,10 +1260,6 @@ The existing lug mounting screws provide a much simpler attachment point.
 
 I decided to develop a circular mounting structure that attaches to the drum using the existing lug mounting hardware.
 
-<!-- TODO: Insert photograph of the drum showing the existing lug mounting screws and proposed attachment locations. -->
-
-*Figure 33. Existing drum hardware used as attachment points for the proposed mechanical mounting structure.*
-
 This should allow the entire electronic assembly to be installed and removed without permanently altering the drum shell.
 
 #### Segmented Mounting Ring
@@ -1325,11 +1272,11 @@ This also allows individual segments to be reprinted if modifications are requir
 
 I intend to use M3 heat-set threaded inserts at the locations where additional mechanical components will attach to the mounting ring.
 
-I already have these inserts available, and they should provide more reliable and rigid threaded connections than repeatedly inserting screws directly into printed plastic.
+I already have these inserts available, and they should provide more reliable and rigid threaded connections than repeatedly inserting screws directly into printed plastic (Figure 19).
 
-<!-- TODO: Insert initial Fusion model of the segmented mounting ring. -->
+![Four-segment mounting ring CAD model](images/segment_ring.png)
 
-*Figure 34. Preliminary four-segment mounting ring designed around the existing drum hardware.*
+*Figure 19. Preliminary four-segment mounting ring designed around the existing drum hardware.*
 
 #### Drum Dimensions and Fitment
 
@@ -1347,7 +1294,6 @@ The segmented construction should also make it easier to accommodate small varia
 
 The next step is to develop the individual mounting features, determine the necessary clearances, and begin printing the segments for physical fitment testing.
 
-
 ### November 17–20, 2026 — Mechanical Fabrication and Fitment Testing
 
 **Objectives:** Fabricate the segmented mounting structure, verify its fitment with the existing drum hardware, and establish the necessary mechanical clearances.
@@ -1356,11 +1302,11 @@ I continued developing the segmented mounting ring and began printing the indivi
 
 Since the drum is not perfectly circular, I incorporated approximately 1 mm of radial clearance into the mounting structure. I do not think it is necessary to precisely characterize the ovality of the drum as long as the individual mounting segments can accommodate the dimensional variation without interfering with the shell.
 
-The mounting tabs extend into the interior of the drum and utilize the existing lug mounting screws. This allows the structure to be secured without drilling additional holes or otherwise permanently modifying the drum.
+The mounting tabs extend into the interior of the drum and utilize the existing lug mounting screws. This allows the structure to be secured without drilling additional holes or otherwise permanently modifying the drum (Figure 20).
 
-<!-- TODO: Insert detailed Fusion model showing the mounting tabs and radial clearance. -->
+![Mounting ring tab geometry and radial clearance](images/tab_clearance.png)
 
-*Figure 35. Mounting ring geometry showing the attachment features and clearance relative to the drum shell.*
+*Figure 20. Mounting ring geometry showing the attachment features and clearance relative to the drum shell.*
 
 #### Vertical Clearance and Cable Routing
 
@@ -1370,11 +1316,11 @@ One of the reasons for maintaining this clearance is to allow the USB-C cable to
 
 I want the cable to remain accessible while avoiding interference between the cable, mounting structure, and supporting surface.
 
-The mounting structure also needs to provide sufficient clearance for the internal wiring associated with the PCB and piezoelectric sensors.
+The mounting structure also needs to provide sufficient clearance for the internal wiring associated with the PCB and piezoelectric sensors (Figure 21).
 
-<!-- TODO: Insert cross-sectional CAD view showing the vertical offset and cable routing clearance. -->
+![Mounting ring vertical offset and cable clearance](images/cable_routing.png)
 
-*Figure 36. Cross-sectional view of the mounting ring showing the 10 mm vertical offset and cable routing clearance.*
+*Figure 21. View of the mounting ring showing the 10 mm vertical offset and cable routing clearance.*
 
 #### Mechanical Stability and Vibration
 
@@ -1393,10 +1339,6 @@ I also applied foam between the mounting tabs and the interior surface of the dr
 
 The foam substantially improved the stability of the assembly during physical fitment testing. This appears to be a much simpler solution than attempting to eliminate all dimensional variation through additional CAD adjustments.
 
-<!-- TODO: Insert photographs of the printed mounting segments and EVA foam installation. -->
-
-*Figure 37. Printed mounting components with EVA foam applied to the mechanical contact surfaces.*
-
 ### November 18–19, 2026 — Revision 2 PCB Assembly Preparation
 
 **Objectives:** Prepare a fixture for double-sided PCB assembly and establish a practical reflow soldering procedure for Revision 2.
@@ -1408,10 +1350,6 @@ This introduces an additional assembly consideration because components on the u
 I fabricated a fixture using approximately 1/16-inch-thick aluminum stock. I cut the aluminum and drilled the necessary mounting holes so that the PCB could be supported using its existing mounting holes.
 
 The fixture should allow the PCB to be supported without placing mechanical pressure on the components that have already been soldered to the opposite side.
-
-<!-- TODO: Insert photograph of the fabricated aluminum reflow fixture. -->
-
-*Figure 38. Aluminum fixture fabricated to support the Revision 2 PCB during double-sided assembly.*
 
 I also considered the sequence of solder paste application, component placement, and installation into the fixture.
 
@@ -1474,28 +1412,23 @@ The segmented construction allows the individual components to be installed arou
 
 The M3 heat-set inserts provide threaded mounting locations for securing the additional printed components to the mounting structure.
 
-<!-- TODO: Insert photographs of the completed printed components and installed heat-set inserts. -->
-
-*Figure 39. Completed mechanical mounting components prepared for final assembly.*
-
 On November 24, we assembled the mechanical and electrical components together.
 
 The completed mounting structure supports the electronics within the drum while maintaining clearance for the USB-C connection and internal wiring.
 
-The EVA foam interfaces also substantially reduce unwanted movement between the individual mechanical components and the supporting surface.
+The EVA foam interfaces also substantially reduce unwanted movement between the individual mechanical components and the supporting surface (Figure 22).
 
-<!-- TODO: Insert photograph of the completed drum interior showing the PCB, mounting structure, power switch, and wiring. -->
+![Mounted components inside drum](images/mounted_components.png)
 
-*Figure 40. Integrated Revision 1.1 hardware and mechanical mounting structure.*
+*Figure 22. Integrated Revision 1.1 hardware and mechanical mounting structure.*
 
-<!-- TODO: Insert photograph of the assembled drum from the exterior. -->
+![Completed drum exterior](images/finalized_drum.png)
 
-*Figure 41. Completed mechanical assembly of the electronic snare drum.*
+*Figure 23. Completed mechanical assembly of the electronic snare drum.*
 
 The mechanical assembly is now sufficiently complete for system integration and final verification.
 
 The remaining work will primarily involve firmware integration, electrical verification, localization performance testing, and preparation of the final project documentation.
-
 
 ### November 27–28, 2026 — Final Hardware Documentation and Mechanical Corrections
 
@@ -1511,15 +1444,15 @@ The experimental Revision 2 design remains on a separate branch because it is no
 
 #### PCB Mounting Plate Correction
 
-One of the remaining mechanical issues is that the PCB mounting plate does not align perfectly with the connector arrangement on the assembled PCB.
+One of the remaining mechanical issues is that the PCB enclosure lid does not align perfectly with the connector arrangement on the assembled PCB.
 
-I made several minor dimensional adjustments to the existing Fusion model and reprinted the mounting plate.
+I made several minor dimensional adjustments to the existing Fusion model and reprinted the lid.
 
-This does not require any changes to the segmented mounting ring or the overall mechanical architecture.
+This does not require any changes to the segmented mounting ring or the overall mechanical architecture (Figure 24).
 
-<!-- TODO: Insert updated PCB mounting plate CAD model or photograph. -->
+![Corrected PCB lid](images/updated_lid.png)
 
-*Figure 42. Revised PCB mounting plate with corrected dimensions to accommodate the connector arrangement.*
+*Figure 24. Revised PCB lid with corrected dimensions to accommodate the connector arrangement.*
 
 I also began working on the presentation for the upcoming mock presentation.
 
@@ -1601,10 +1534,11 @@ However, the displayed resolution alone is not sufficient to establish the accur
 
 The current measurement specification for the +6 V output of the power supply is approximately
 
-$$
+```math
 \pm(0.2\%\text{ of reading}+10\text{ mA})
-\tag{31}
-$$
+```
+
+*Equation 31.*
 
 Consequently, although the displayed current is consistent with the expected low-current shutdown behavior, this measurement does not conclusively verify the 5 mA requirement.
 
@@ -1622,28 +1556,27 @@ I configured the electronic load in constant-resistance mode using a resistance 
 
 At the measured initial output voltage of 4.975 V, the requested load current is approximately
 
-$$
-I_{\text{LOAD}}=
-\frac{V_{\text{OUT}}}{R_{\text{LOAD}}}
-\tag{32}
-$$
+```math
+I_{\text{LOAD}}= \frac{V_{\text{OUT}}}{R_{\text{LOAD}}}
+```
 
-$$
-I_{\text{LOAD}}=
-\frac{4.975}{8}
-=0.622\text{ A}
-\tag{33}
-$$
+*Equation 32.*
+
+```math
+I_{\text{LOAD}}= \frac{4.975}{8} =0.622\text{ A}
+```
+
+*Equation 33.*
 
 This is above the intended nominal current limit of approximately 450 mA.
 
 I monitored the protected output voltage using an oscilloscope.
 
-The output voltage decreased from approximately 4.975 V to -25 mV within approximately 12 ms of the observed voltage collapse.
+The output voltage decreased from approximately 4.975 V to -25 mV within approximately 12 ms of the observed voltage collapse (Figure 25).
 
-<!-- TODO: Insert oscilloscope capture of the TPS2553-1 overload response. -->
+![Overcurrent protection voltage transient](images/overcurrent_protection.png)
 
-*Figure 43. Measured protected output voltage during an overload condition.*
+*Figure 25. Measured protected output voltage during an overload condition.*
 
 The observed shutdown interval is below the specified 20 ms limit. However, the measurement is based on the observed output voltage transition rather than an independently measured onset of the overload current.
 
@@ -1661,10 +1594,11 @@ The requirement is that the output remain within 3.3 V ± 0.15 V during the spec
 
 The acceptable output voltage range is therefore
 
-$$
+```math
 3.15\text{ V}\leq V_{\text{OUT}}\leq3.45\text{ V}
-\tag{34}
-$$
+```
+
+*Equation 34.*
 
 The measured results were approximately:
 
@@ -1678,21 +1612,17 @@ The output voltage decreased by approximately 10 mV during the 300 mA loading co
 
 The regulator maintained the required output voltage throughout the specified tests.
 
-<!-- TODO: Insert voltage regulator load test oscilloscope capture or laboratory test photograph. -->
-
-*Figure 44. Voltage regulator verification under the specified loading conditions.*
-
 I also monitored the device's USB input current during operation using a USB power meter.
 
 The observed current consumption varied with the operating state of the device, with typical measurements of approximately 70 mA and a maximum observed current of approximately 120 mA.
 
 At a nominal USB supply voltage of 5 V, the maximum observed input power is approximately
 
-$$
-P_{\text{IN}}=(5)(0.120)
-=0.60\text{ W}
-\tag{35}
-$$
+```math
+P_{\text{IN}}=(5)(0.120) =0.60\text{ W}
+```
+
+*Equation 35.*
 
 The observed operating current is considerably below the conservative 200–300 mA estimates used during the original power supply design.
 
@@ -1721,23 +1651,25 @@ The purpose of this test is to verify that the corrected protection circuitry li
 
 The measured extrema were approximately
 
-$$
+```math
 V_{\text{MAX}}=3.3288\text{ V}
-\tag{36}
-$$
+```
 
-$$
+*Equation 36.*
+
+```math
 V_{\text{MIN}}=-33.842\text{ mV}
-\tag{37}
-$$
+```
+
+*Equation 37.*
 
 These measurements are within the revised verification limits of -0.2 V to 3.5 V.
 
-The small excursions beyond the nominal 0–3.3 V conversion range do not represent additional usable ADC resolution. The electrical protection limits and the valid ADC conversion range must be treated separately.
+The small excursions beyond the nominal 0–3.3 V conversion range do not represent additional usable ADC resolution. The electrical protection limits and the valid ADC conversion range must be treated separately (Figure 26).
 
-<!-- TODO: Insert oscilloscope captures showing maximum and minimum analog preprocessing output voltages. -->
+![Analog output voltage limits during strikes](images/outputvoltagehit.png)
 
-*Figure 45. Measured analog preprocessing output voltage excursions during piezoelectric excitation.*
+*Figure 26. Measured analog preprocessing output voltage excursions during piezoelectric excitation.*
 
 The measurements indicate that the corrected analog preprocessing circuitry is operating as intended with respect to the revised output voltage requirement.
 
@@ -1751,37 +1683,35 @@ I disconnected the primary piezoelectric inputs and applied a common signal from
 
 I monitored the corresponding channel outputs using an oscilloscope and compared their relative timing.
 
-<!-- TODO: Insert test setup diagram or photograph showing the common function generator input and oscilloscope connections. -->
-
-*Figure 46. Test configuration for comparing the relative propagation delays of the analog preprocessing channels.*
-
 The measured relative delays were substantially below the specified maximum delay of 10 µs.
 
 The verification results establish a conservative maximum relative channel delay of approximately 600 ns.
 
 Relative to the nominal ADC sampling interval of 10 µs, this corresponds to
 
-$$
-\frac{0.6\ \mu\text{s}}{10\ \mu\text{s}}
-\times100\%=6\%
-\tag{38}
-$$
+```math
+\frac{0.6\ \mu\text{s}}{10\ \mu\text{s}} \times100\%=6\%
+```
+
+*Equation 38.*
 
 Using the preliminary propagation velocity estimate of 101.6 m/s from the original design analysis, the corresponding propagation distance is approximately
 
-$$
-\Delta d=(101.6)(600\times10^{-9})
-=0.061\text{ mm}
-\tag{39}
-$$
+```math
+\Delta d=(101.6)(600\times10^{-9}) =0.061\text{ mm}
+```
+
+*Equation 39.*
 
 This is small relative to the nominal radial zone dimensions.
 
-However, this calculation only represents the approximate equivalent propagation distance associated with the measured electrical timing difference. It does not establish the overall spatial accuracy of the localization algorithm.
+However, this calculation only represents the approximate equivalent propagation distance associated with the measured electrical timing difference. It does not establish the overall spatial accuracy of the localization algorithm (Figure 27).
 
-<!-- TODO: Insert oscilloscope capture showing the relative analog channel delays. -->
+![Analog channel propagation delay waveforms for channels 1-4](images/delay1234.png)
 
-*Figure 47. Comparison of analog preprocessing output timing under common input excitation.*
+![Analog channel propagation delay waveforms for channels 1,5, and 6](images/delay456.png)
+
+*Figure 27. Comparison of analog preprocessing output timing under common input excitation.*
 
 Overall, the electrical verification results indicate that the Revision 1.1 hardware is operating within the intended voltage regulation, analog biasing, and relative channel timing requirements.
 
@@ -1807,21 +1737,19 @@ The high-level localization requirement is that the device correctly distinguish
 
 The overall classification accuracy can be calculated using
 
-$$
-A=
-\frac{N_{\text{CORRECT}}}{N_{\text{TOTAL}}}
-\times100\%
-\tag{40}
-$$
+```math
+A= \frac{N_{\text{CORRECT}}}{N_{\text{TOTAL}}} \times100\%
+```
+
+*Equation 40.*
 
 Of the 100 recorded strikes, 94 were assigned to the expected radial zone.
 
-$$
-A=
-\frac{94}{100}\times100\%
-=94\%
-\tag{41}
-$$
+```math
+A= \frac{94}{100}\times100\% =94\%
+```
+
+*Equation 41.*
 
 The individual zone classification results were:
 
@@ -1839,17 +1767,17 @@ The individual zone classification results were:
 | 9 | 10/10 | 100% |
 | Overall | 94/100 | 94% |
 
-<!-- TODO: Insert testing/results/figures/zone_classification_accuracy.png. -->
+![Radial zone classification accuracy](images/zone_classification_accuracy.png)
 
-*Figure 48. Measured classification accuracy for each of the ten radial zones.*
+*Figure 28. Measured classification accuracy for each of the ten radial zones.*
 
 Although the overall accuracy exceeds the 90% requirement, the individual results indicate that some radial zones are more difficult to distinguish than others.
 
-I also generated a confusion matrix to evaluate the distribution of the incorrect classifications.
+I also generated a confusion matrix to evaluate the distribution of the incorrect classifications (Figure 29).
 
-<!-- TODO: Insert testing/results/figures/zone_confusion_matrix.png. -->
+![Radial zone classification confusion matrix](images/zone_confusion_matrix.png)
 
-*Figure 49. Confusion matrix comparing expected and detected radial zones.*
+*Figure 29. Confusion matrix comparing expected and detected radial zones.*
 
 All six incorrect classifications were assigned to zones adjacent to their expected zones.
 
@@ -1869,11 +1797,11 @@ The recorded latency data includes the sampling and processing interval and the 
 
 The total latency is calculated as
 
-$$
-t_{\text{TOTAL}}=
-t_{\text{SAMPLE}}+t_{\text{MIDI}}
-\tag{42}
-$$
+```math
+t_{\text{TOTAL}}= t_{\text{SAMPLE}}+t_{\text{MIDI}}
+```
+
+*Equation 42.*
 
 The calculated total latency statistics are:
 
@@ -1887,24 +1815,23 @@ The calculated total latency statistics are:
 | 95th percentile | 6.391 ms |
 | Trials below 15 ms | 100/100 |
 
-<!-- TODO: Insert testing/results/figures/total_latency_distribution.png. -->
+![Total system latency distribution](images/total_latency_distribution.png)
 
-*Figure 50. Distribution of measured total system latency across the 100 recorded strikes.*
+*Figure 30. Distribution of measured total system latency across the 100 recorded strikes.*
 
-<!-- TODO: Insert testing/results/figures/total_latency_by_trial.png. -->
+![Total system latency by trial](images/total_latency_by_trial.png)
 
-*Figure 51. Total system latency for each recorded verification trial.*
+*Figure 31. Total system latency for each recorded verification trial.*
 
 The maximum recorded latency is considerably below the specified limit.
 
 The remaining margin relative to the requirement is
 
-$$
-t_{\text{MARGIN}}=
-15-6.486
-=8.514\text{ ms}
-\tag{43}
-$$
+```math
+t_{\text{MARGIN}}= 15-6.486 =8.514\text{ ms}
+```
+
+*Equation 43.*
 
 All 100 recorded strikes satisfy the latency requirement.
 
@@ -1916,9 +1843,9 @@ I also separated the latency into its recorded components to determine which por
 | MIDI transmission | 0.113 ms | 0.130 ms |
 | Total | 5.780 ms | 6.486 ms |
 
-<!-- TODO: Insert testing/results/figures/latency_component_breakdown.png. -->
+![System latency component breakdown](images/latency_component_breakdown.png)
 
-*Figure 52. Comparison of the recorded sampling and processing latency and MIDI transmission latency.*
+*Figure 32. Comparison of the recorded sampling and processing latency and MIDI transmission latency.*
 
 The sampling and processing interval accounts for most of the measured system latency.
 
@@ -1941,13 +1868,11 @@ The recorded sampling frequency estimates were:
 
 The difference between the mean recorded sampling frequency and the intended frequency is
 
-$$
-\epsilon_f=
-\frac{97.028-100}{100}
-\times100\%
-=-2.972\%
-\tag{44}
-$$
+```math
+\epsilon_f= \frac{97.028-100}{100} \times100\% =-2.972\%
+```
+
+*Equation 44.*
 
 I reviewed the firmware implementation and discussed the measurement method with Tim to determine whether the recorded discrepancy necessarily represents the actual ADC conversion frequency.
 
@@ -1999,10 +1924,6 @@ The demonstration established the operation of the integrated system rather than
 
 No additional hardware modifications were necessary following the demonstration.
 
-<!-- TODO: Insert photograph of the completed drum during the final demonstration. -->
-
-*Figure 53. Completed electronic snare drum demonstrated using Revision 1.1 hardware.*
-
 The remaining course work primarily consists of completing the final presentation, final report, and engineering documentation.
 
 ### December 5, 2026 — Experimental Revision 2 PCB Assembly
@@ -2015,15 +1936,11 @@ I used the aluminum fixture fabricated in November to support the PCB during dou
 
 I performed separate reflow operations for the components on the two sides of the board.
 
-The fixture worked as intended and allowed the PCB to be supported without resting directly on the previously assembled components.
+The fixture worked as intended and allowed the PCB to be supported without resting directly on the previously assembled components (Figure 33).
 
-<!-- TODO: Insert photographs of the Revision 2 PCB during double-sided assembly. -->
+![Assembled experimental Revision 2 PCB](images/rev2_assembled.png)
 
-*Figure 54. Experimental Revision 2 PCB assembly using the aluminum support fixture.*
-
-<!-- TODO: Insert photographs of the assembled Revision 2 PCB. -->
-
-*Figure 55. Assembled experimental Revision 2 PCB.*
+*Figure 33. Assembled experimental Revision 2 PCB.*
 
 Following assembly, I began preliminary electrical testing of the board.
 
